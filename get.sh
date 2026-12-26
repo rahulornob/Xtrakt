@@ -5,7 +5,7 @@ set -euo pipefail
 
 main() {      # everything is in one function, so a half-finished download runs nothing
   [ "$(uname)" = Darwin ] || { echo "Xtrakt only supports macOS for now."; exit 1; }
-  local url="${XTRAKT_URL:-https://github.com/rahulornob/Xtrakt/archive/refs/heads/main.tar.gz}"
+  local url="${XTRAKT_URL:-https://codeload.github.com/rahulornob/Xtrakt/tar.gz/refs/heads/main}"
   local app="$HOME/Library/Application Support/Xtrakt" had=0
   local ext="$app/extension"
   mkdir -p "$app"
@@ -13,12 +13,17 @@ main() {      # everything is in one function, so a half-finished download runs 
   trap 'rm -rf "$WORK"' EXIT
 
   echo "Downloading Xtrakt"
-  curl -fsSL --retry 3 --connect-timeout 20 -o "$WORK/x.tar.gz" "$url" || { echo "Could not download Xtrakt. Check your internet and try again."; exit 1; }
+  local try ok=0
+  for try in 1 2 3; do      # also covers the server answering with a web page instead of the file
+    if curl -fsSL --connect-timeout 20 -o "$WORK/x.tar.gz" "$url" && tar -tzf "$WORK/x.tar.gz" >/dev/null 2>&1; then ok=1; break; fi
+    [ "$try" = 3 ] || sleep 2
+  done
+  [ "$ok" = 1 ] || { echo "Could not download Xtrakt. Check your internet and try again."; exit 1; }
   mkdir "$WORK/new"
   tar -xzf "$WORK/x.tar.gz" -C "$WORK/new" --strip-components 1
   [ -f "$WORK/new/manifest.json" ] && [ -f "$WORK/new/install.sh" ] || { echo "The download was incomplete. Try again."; exit 1; }
 
-  bash "$WORK/new/install.sh" < /dev/null > "$WORK/log" 2>&1 & 
+  bash "$WORK/new/install.sh" < /dev/null > "$WORK/log" 2>&1 &
   local pid=$!
   echo "Installing the helper (up to a minute the first time)"
   wait "$pid" || { cat "$WORK/log"; exit 1; }
