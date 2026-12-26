@@ -144,7 +144,7 @@ function draw(it) {
 function renderVideos() {
   const box = $('#videos');
   count('videos', videos.length);
-  if (helperMissing) return box.replaceChildren(h('div', { className: 'empty' }, h('strong', {}, 'The helper is not connected'), 'Run this once in Terminal from the Xtrakt folder, then open Xtrakt again.', h('code', {}, './install.sh')));
+  if (helperMissing) return box.replaceChildren(h('div', { className: 'empty' }, h('strong', {}, 'The helper is not connected'), 'Paste this into Terminal once, then open Xtrakt again.', h('code', {}, 'curl -fsSL https://raw.githubusercontent.com/rahulornob/Xtrakt/main/get.sh | bash')));
   if (!videos.length && !scanning) return box.replaceChildren(h('div', { className: 'empty' }, h('strong', {}, 'No video found'), note || 'If the video has not started, press play on the page and scan again.', h('div', {}, h('button', { className: 'btn', onclick: scan }, 'Scan again'))));
   const main = videos.filter(v => !v.linked), linked = videos.filter(v => v.linked);
   const add = v => v.el = card(v);

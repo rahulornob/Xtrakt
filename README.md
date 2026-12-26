@@ -17,13 +17,23 @@ A Chrome extension for macOS that finds the videos and images on a page, lets yo
 
 You need a Mac and Google Chrome 120 or later. Nothing else has to be installed first.
 
-1. Download this project and keep the folder somewhere permanent. Chrome loads the extension from it.
-2. In Terminal, open the folder and run:
+1. Paste this into Terminal and press Enter:
    ```
-   ./install.sh
+   curl -fsSL https://raw.githubusercontent.com/rahulornob/Xtrakt/main/get.sh | bash
    ```
-   Chrome does not allow an extension to install programs, so this step is needed once. It downloads the tools Xtrakt uses (about 100 MB), checks each one against a fixed checksum, and keeps everything in `~/Library/Application Support/Xtrakt`.
-3. Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and choose this folder.
+   It downloads Xtrakt and the tools it uses (about 100 MB), checks each tool against a fixed checksum, and opens Chrome's extensions page.
+2. In `chrome://extensions`, turn on **Developer mode** and click **Load unpacked**.
+3. Press **Cmd + Shift + G**, paste (the path is already copied), press Enter and click **Select**.
+
+Chrome does not let a script add an extension by itself, which is why steps 2 and 3 are yours. You only do them once.
+
+**To update,** run the same line again, then click the reload icon on Xtrakt in `chrome://extensions`.
+
+<details>
+<summary>Install from a downloaded copy instead</summary>
+
+Keep the folder somewhere permanent, run `./install.sh` inside it, then choose that folder in **Load unpacked**.
+</details>
 
 Files are saved in `Downloads/Xtrakt`.
 
@@ -50,7 +60,7 @@ Xtrakt has no server, account, analytics or ads. See [PRIVACY.md](PRIVACY.md).
 | `manifest.json`, `background.js`, `scan.js`, `popup.*` | Reads the page, watches for video streams, shows the interface |
 | `helper/host.py` | Runs on your Mac while in use and does the downloading |
 
-After editing `helper/host.py`, run `./install.sh` again. To remove the helper and all its tools, run `./uninstall.sh`.
+After editing `helper/host.py`, run `./install.sh` again. To remove Xtrakt and all its tools, run `bash ~/Library/Application\ Support/Xtrakt/extension/uninstall.sh`, or `./uninstall.sh` in a downloaded copy.
 
 If you already have [aria2](https://aria2.github.io) installed, Warp speed uses it for direct file downloads. It is optional.
 
