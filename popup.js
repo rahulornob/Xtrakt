@@ -1,3 +1,4 @@
+const WIN = navigator.userAgent.includes('Windows');
 const $ = s => document.querySelector(s);
 const call = m => chrome.runtime.sendMessage(m);
 const h = (tag, props = {}, ...kids) => {
@@ -123,7 +124,7 @@ function card(it) {
     el.append(h('div', { className: 'chips' }, it.qualities.map((x, i) => h('button', { className: 'chip', 'aria-pressed': String(i === it.q), title: [x.codec, x.fps && x.fps + ' fps', bytes(x.size)].filter(Boolean).join(' · '),
       onclick: () => { it.q = i; wantRes = x.res; chrome.storage.local.set({ wantRes }); if (playing?.item === it) play(it); else draw(it); } }, x.res ? String(x.res) : x.label))));
   }
-  if (q && ['VP9', 'AV1', 'VP8'].includes(q.codec)) el.append(h('div', { className: 'hint' }, `This size uses ${q.codec}. Open it in VLC or Chrome, not QuickTime.`));
+  if (q && ['VP9', 'AV1', 'VP8'].includes(q.codec)) el.append(h('div', { className: 'hint' }, `This size uses ${q.codec}. ${WIN ? 'If it will not play, open it in VLC or Chrome.' : 'Open it in VLC or Chrome, not QuickTime.'}`));
   if (it.ready || it.kind) {
     const size = q?.res ? '' : bytes(q?.size || it.size), what = it.audioOnly ? 'audio' : q?.res ? q.label : '';
     el.append(h('div', { className: 'acts' },
@@ -144,7 +145,7 @@ function draw(it) {
 function renderVideos() {
   const box = $('#videos');
   count('videos', videos.length);
-  if (helperMissing) return box.replaceChildren(h('div', { className: 'empty' }, h('strong', {}, 'The helper is not connected'), 'Paste this into Terminal once, then open Xtrakt again.', h('code', {}, 'curl -fsSL https://raw.githubusercontent.com/rahulornob/Xtrakt/main/get.sh | bash')));
+  if (helperMissing) return box.replaceChildren(h('div', { className: 'empty' }, h('strong', {}, 'The helper is not connected'), `Paste this into ${WIN ? 'PowerShell' : 'Terminal'} once, then open Xtrakt again.`, h('code', {}, WIN ? 'irm https://raw.githubusercontent.com/rahulornob/Xtrakt/main/get.ps1 | iex' : 'curl -fsSL https://raw.githubusercontent.com/rahulornob/Xtrakt/main/get.sh | bash')));
   if (!videos.length && !scanning) return box.replaceChildren(h('div', { className: 'empty' }, h('strong', {}, 'No video found'), note || 'If the video has not started, press play on the page and scan again.', h('div', {}, h('button', { className: 'btn', onclick: scan }, 'Scan again'))));
   const main = videos.filter(v => !v.linked), linked = videos.filter(v => v.linked);
   const add = v => v.el = card(v);

@@ -6,7 +6,7 @@ Xtrakt does not collect, sell or send your data to its authors. There is no serv
 
 **What it connects to:** the site you are on, the servers hosting its media, and, when you install or click Update engine, GitHub and the Python package index (PyPI). Thumbnails for linked YouTube videos load from YouTube.
 
-**Cookies:** requests are first made signed out. If a site refuses, Xtrakt tries again with your Chrome cookies for that address. They are passed to the helper on your Mac, sent only as part of requests for that media, and kept in a private temporary file that is deleted when the helper closes. If the helper is force-closed, leftovers are cleared the next time it starts, once they are two days old.
+**Cookies:** requests are first made signed out. If a site refuses, Xtrakt tries again with your Chrome cookies for that address. They are passed to the helper on your computer, sent only as part of requests for that media, and kept in a private temporary file that is deleted when the helper closes. If the helper is force-closed, leftovers are cleared the next time it starts, once they are two days old.
 
 **Why each permission is needed**
 

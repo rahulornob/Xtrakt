@@ -5,11 +5,33 @@ from pathlib import Path
 from urllib.parse import unquote, urlparse
 
 HOME = Path.home()
-BASE = HOME / 'Library/Application Support/Xtrakt'
-OUT = Path(os.environ.get('XTRAKT_OUT') or HOME / 'Downloads/Xtrakt')
+WIN = sys.platform == 'win32'
+
+def downloads():
+    if WIN:         # people move this folder to another drive, so ask Windows where it is
+        import winreg
+        try:
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r'Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders') as k:
+                return Path(os.path.expandvars(winreg.QueryValueEx(k, '{374DE290-123F-4565-9164-39C4925E467B}')[0]))
+        except OSError:
+            pass
+    return HOME / 'Downloads'
+
+BASE = Path(os.environ.get('LOCALAPPDATA') or HOME / 'AppData/Local') / 'Xtrakt' if WIN else HOME / 'Library/Application Support/Xtrakt'
+OUT = Path(os.environ.get('XTRAKT_OUT') or downloads() / 'Xtrakt')
 TMP = BASE / 'tmp'
 PY = sys.executable
-os.environ['PATH'] = f"{BASE}/bin:{Path(PY).parent}:/opt/homebrew/bin:/usr/local/bin:{HOME}/.local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+if WIN:
+    import msvcrt
+    os.environ['PATH'] = os.pathsep.join([str(BASE / 'bin'), str(Path(PY).parent), os.environ.get('PATH', '')])
+    for fd in (0, 1):
+        msvcrt.setmode(fd, os.O_BINARY)
+else:
+    os.environ['PATH'] = f"{BASE}/bin:{Path(PY).parent}:/opt/homebrew/bin:/usr/local/bin:{HOME}/.local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+os.environ['PYTHONUTF8'] = '1'      # file names in any language, on any system
+# Each download runs in its own group, so cancelling also stops the tools it started. No console windows on Windows.
+ALONE = {'creationflags': subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP} if WIN else {'start_new_session': True}
+QUIET = {'creationflags': subprocess.CREATE_NO_WINDOW} if WIN else {}
 
 # Chrome owns the real stdout; keep any stray library print away from it.
 wire = os.fdopen(os.dup(1), 'wb', buffering=0)
@@ -57,7 +79,7 @@ def cookie_file(cookies):
         return None
     fd, path = tempfile.mkstemp(dir=SESSION, suffix='.txt')   # mkstemp is 0600
     bad = re.compile(r'[\t\r\n]')
-    with os.fdopen(fd, 'w') as f:
+    with os.fdopen(fd, 'w', encoding='utf-8', newline='\n') as f:
         f.write('# Netscape HTTP Cookie File\n')
         for c in cookies:
             if any(bad.search(str(c.get(k, ''))) for k in ('domain', 'path', 'name', 'value')):
@@ -163,7 +185,7 @@ def pack_video(ydl, info, cookies, inline=False):
         return None
     pid = os.urandom(8).hex()
     path = os.path.join(SESSION, pid + '.json')
-    with open(path, 'w') as f:
+    with open(path, 'w', encoding='utf-8') as f:
         json.dump(ydl.sanitize_info(info), f)
     probes[pid] = {'info': path, 'cookies': cookies, 'time': time.time()}
     item = {'probe': pid, 'url': info.get('webpage_url') or info.get('original_url'), 'title': info.get('title') or 'Video',
@@ -224,7 +246,7 @@ def op_gallery(m):
     if c:
         cmd += ['--cookies', c]
     try:
-        r = subprocess.run(cmd + ['--', url], capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
+        r = subprocess.run(cmd + ['--', url], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=60, stdin=subprocess.DEVNULL, **QUIET)
     except subprocess.TimeoutExpired:
         return {'error': 'The deep scan took too long on this page.'}
     try:
@@ -275,7 +297,7 @@ def video_cmd(m, work, stem, probe):
         cmd += ['-N', '16']
         host = ''
         if probe:
-            with open(probe['info']) as f:
+            with open(probe['info'], encoding='utf-8') as f:
                 fs = json.load(f).get('formats') or [{}]
             host = urlparse(fs[-1].get('url') or '').hostname or ''
         host = host or urlparse(m['url']).hostname or ''
@@ -297,7 +319,7 @@ def run_video(m, jid, probe, cookies):
             for k, v in clean_headers(m.get('headers')).items():
                 cmd += ['--add-headers', f'{k}:{v}']
             cmd += ['--', check_url(m['url'])]
-        p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, text=True, errors='replace', start_new_session=True)
+        p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, text=True, encoding='utf-8', errors='replace', **ALONE)
         jobs[jid] = p
         if jid in cancelled:
             stop(p)
@@ -327,7 +349,11 @@ def run_video(m, jid, probe, cookies):
         p.wait()
         return final if p.returncode == 0 and final and os.path.exists(final) else None, err
     finally:
-        shutil.rmtree(work, ignore_errors=True)
+        for _ in range(10):         # Windows frees a stopped program's files a moment later
+            shutil.rmtree(work, ignore_errors=True)
+            if not os.path.exists(work):
+                break
+            time.sleep(.3)
 
 def job_video(m):
     jid = m['job']
@@ -398,6 +424,9 @@ def job_images(m):
         send({'job': jid, 'state': 'done', 'path': str(path if len(items) == 1 else folder), 'size': size, 'count': ok, 'of': len(items), 'missed': bad})
 
 def stop(p):
+    if WIN:
+        subprocess.run(['taskkill', '/T', '/F', '/PID', str(p.pid)], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **QUIET)
+        return
     try:
         os.killpg(p.pid, signal.SIGTERM)
     except (ProcessLookupError, PermissionError):
@@ -423,14 +452,20 @@ def op_reveal(m):
         return {'error': 'That file is outside the Xtrakt folder.'}
     if not p.exists():
         return {'error': 'That file was moved or deleted.'}
-    subprocess.run(['open', str(p)] if p == OUT.resolve() or m.get('open') else ['open', '-R', str(p)])
+    whole = p == OUT.resolve() or m.get('open')
+    if WIN:
+        os.startfile(p) if whole else subprocess.Popen(f'explorer /select,"{p}"')      # Explorer needs this exact quoting
+    else:
+        subprocess.run(['open', str(p)] if whole else ['open', '-R', str(p)])
     return {'ok': True}
 
 def op_update(m):
     uv = shutil.which('uv')
     if not uv:
-        return {'error': 'uv is missing. Run install.sh again.'}
-    r = subprocess.run([uv, 'pip', 'install', '-q', '-U', '--python', PY, 'yt-dlp[default,curl-cffi]', 'gallery-dl'], capture_output=True, text=True, timeout=180,
+        return {'error': 'uv is missing. Run the installer again.'}
+    # Windows cannot replace compiled files while they are in use, so there only the engines themselves are updated.
+    what = ['--no-deps', 'yt-dlp', 'yt-dlp-ejs', 'gallery-dl'] if WIN else ['yt-dlp[default,curl-cffi]', 'gallery-dl']
+    r = subprocess.run([uv, 'pip', 'install', '-q', '-U', '--python', PY, *what], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=180, **QUIET,
                        env={**os.environ, 'UV_PYTHON_INSTALL_DIR': str(BASE / 'python'), 'UV_NO_CACHE': '1', 'UV_NO_CONFIG': '1'})
     return {'error': 'Update failed: ' + r.stderr[-200:]} if r.returncode else {'version': version(), 'restart': True}
 
