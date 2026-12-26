@@ -2,16 +2,13 @@
 
 # Xtrakt
 
-A Chrome extension for macOS that finds the videos, audio and images on a page, lets you preview them, and downloads them.
+A Chrome extension for macOS that finds the videos and images on a page, lets you preview them, and downloads them.
 
 ![Xtrakt showing a video and its available qualities](docs/videos.png)
-
-![The Audio tab listing the chapters of an audiobook](docs/audio.png)
 
 ## Features
 
 - **Videos:** lists what is on the page, with a preview player, quality choices and file sizes. Can save the sound only.
-- **Audio:** lists tracks from podcasts, music pages and simple players, with a built-in player. Keeps the original format, and saves whole albums or playlists to their own folder.
 - **Images:** a grid filtered by size. Download the ones you pick, or all of them. "Find originals" looks for full-size versions on supported gallery sites.
 - **Warp speed:** picks the fastest download method for each site.
 - **Downloads:** live speed graph, progress, cancel and retry.
@@ -33,7 +30,7 @@ Files are saved in `Downloads/Xtrakt`.
 ## Limits
 
 - Copy-protected (DRM) services such as Netflix, Prime Video and Spotify are not supported, and will not be.
-- You get the audio a site plays for you, so preview-only tracks stay previews.
+- Made for video and images. Music and podcast sites are not a focus.
 - Long playlists are listed up to 60 items at a time.
 - Sizes above 1080p often need VLC or Chrome to play, not QuickTime.
 - macOS only for now.
@@ -63,6 +60,6 @@ Download only what you own, what is openly licensed, or what you have permission
 
 ## Credits
 
-Built on [yt-dlp](https://github.com/yt-dlp/yt-dlp), [gallery-dl](https://github.com/mikf/gallery-dl), [Deno](https://deno.com), [uv](https://github.com/astral-sh/uv) and [FFmpeg](https://ffmpeg.org) (builds from [ffmpeg-static](https://github.com/eugeneware/ffmpeg-static)). The installer downloads them from their own sources, under their own licences. Numerals are set in [Departure Mono](https://departuremono.com) (SIL Open Font License, see `fonts/LICENSE.txt`). Screenshots show Big Buck Bunny, © Blender Foundation, CC BY 3.0, and a public domain LibriVox recording.
+Built on [yt-dlp](https://github.com/yt-dlp/yt-dlp), [gallery-dl](https://github.com/mikf/gallery-dl), [Deno](https://deno.com), [uv](https://github.com/astral-sh/uv) and [FFmpeg](https://ffmpeg.org) (builds from [ffmpeg-static](https://github.com/eugeneware/ffmpeg-static)). The installer downloads them from their own sources, under their own licences. Numerals are set in [Departure Mono](https://departuremono.com) (SIL Open Font License, see `fonts/LICENSE.txt`). Screenshots show Big Buck Bunny, © Blender Foundation, CC BY 3.0.
 
 Xtrakt is released under the [MIT License](LICENSE).

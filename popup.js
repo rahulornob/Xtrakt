@@ -19,7 +19,7 @@ const icon = (d, s = 14) => {
   if (!d.fill) { p.setAttribute('fill', 'none'); p.setAttribute('stroke-width', '2'); p.setAttribute('stroke-linecap', 'round'); p.setAttribute('stroke-linejoin', 'round'); }
   n.append(p); return n;
 };
-const PLAY = { path: 'M4 2.2v9.6L12 7z', fill: true }, PAUSE = { path: 'M3 2h3v10H3zM8 2h3v10H8z', fill: true }, TICK = { path: 'M3 7.5 5.8 10 11 4.2' };
+const PLAY = { path: 'M4 2.2v9.6L12 7z', fill: true }, TICK = { path: 'M3 7.5 5.8 10 11 4.2' };
 const bytes = n => !n ? '' : n >= 1e9 ? (n / 1e9).toFixed(1) + ' GB' : n >= 1e6 ? Math.round(n / 1e6) + ' MB' : Math.max(1, Math.round(n / 1e3)) + ' KB';
 const clock = s => { s = Math.round(s); const m = Math.floor(s / 60), x = String(s % 60).padStart(2, '0'); return m >= 60 ? `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}:${x}` : `${m}:${x}`; };
 const bare = u => (u || '').split(/[?#]/)[0];
@@ -28,7 +28,6 @@ const hostOf = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } 
 let tab, page = { title: '', referer: null }, jobs = {}, warp = true, wantRes = 1080;
 let videos = [], scanning = true, note = null, helperMissing = false, open = 'videos';
 let images = [], picked = new Set(), minSide = 200, deep = null, deepNote = null;
-let tracks = [], album = '', chosen = false;
 let playing = null;    // {item, stop}
 
 // ---------- hotlink protection: send the page's address when previewing ----------
@@ -58,15 +57,15 @@ async function probe(it) {
   it.busy = true; it.error = null; draw(it);
   const r = await call({ do: 'ask', msg: { op: 'probe', url: it.url, headers: it.referer ? { Referer: it.referer } : {} } });
   it.busy = false;
-  if (r.missing) { helperMissing = true; renderAudio(); return renderVideos(); }
+  if (r.missing) { helperMissing = true; return renderVideos(); }
   if (r.error) it.error = r.error;
-  else { const f = r.items[0]; Object.assign(it, f, { title: it.kind || it.named ? it.title : f.title, url: it.url, thumb: f.thumb || it.thumb, ready: !!(f.qualities || f.audioOnly) }); }
+  else { const f = r.items[0]; Object.assign(it, f, { title: it.kind ? it.title : f.title, url: it.url, thumb: f.thumb || it.thumb, ready: !!(f.qualities || f.audioOnly) }); }
   draw(it);
 }
 function download(it, audio) {
   const q = audio ? null : pickQ(it);
-  const label = audio ? 'Audio' : q?.label && q.label !== 'Original' ? q.label : 'Video';
-  call({ do: 'start', view: { title: it.title, thumb: it.thumb, label }, request: { op: 'download', url: it.url, title: it.title, probe: it.probe, fmt: q?.fmt, res: q ? q.res : (it.kind ? 0 : wantRes), audio: !!audio || it.audioOnly, warp, headers: it.referer ? { Referer: it.referer } : {} } });
+  const label = audio || it.audioOnly ? 'Audio' : q?.label && q.label !== 'Original' ? q.label : 'Video';
+  call({ do: 'start', view: { title: it.title, thumb: it.thumb, label }, request: { op: 'download', url: it.url, title: it.title, probe: it.probe, fmt: q?.fmt || it.fmt, res: q ? q.res : (it.kind ? 0 : wantRes), audio: !!audio, keep: it.audioOnly, warp, headers: it.referer ? { Referer: it.referer } : {} } });
   flash(it, audio ? 'a' : 'd');
 }
 function flash(it, k) { it.sent = k; draw(it); setTimeout(() => { it.sent = null; draw(it); }, 1600); }
@@ -137,10 +136,10 @@ function card(it) {
 }
 function draw(it) {
   if (!it.el?.isConnected) return;
-  const n = it.track ? trackRow(it) : card(it);
+  const n = card(it);
   it.el.replaceWith(n); it.el = n;
   // Moving a playing video in the page pauses it.
-  if (playing?.item === it && !it.track) playing.video.play().catch(() => {});
+  if (playing?.item === it) playing.video.play().catch(() => {});
 }
 function renderVideos() {
   const box = $('#videos');
@@ -151,94 +150,11 @@ function renderVideos() {
   const add = v => v.el = card(v);
   box.replaceChildren(...[scanning ? h('div', { className: 'busy', role: 'status' }, 'Scanning this page') : null, ...main.map(add),
     linked.length ? h('h2', {}, main.length ? 'Also linked on this page' : 'Linked on this page') : null, ...linked.map(add)].filter(Boolean));
-  if (playing && !playing.item.track) playing.video.play().catch(() => {});
+  if (playing) playing.video.play().catch(() => {});
 }
 
-// ---------- audio ----------
-const AUDIO_SITE = /(^|\.)(soundcloud\.com|bandcamp\.com|mixcloud\.com|audiomack\.com|audius\.co|hearthis\.at|podcasts\.apple\.com|podbean\.com|spreaker\.com|iheart\.com|audioboom\.com|freesound\.org|jamendo\.com|music\.youtube\.com)$/;
-const isAudio = i => i.audioOnly || AUDIO_SITE.test(hostOf(i.url)) || AUDIO_SITE.test(hostOf(tab.url));
-const spoken = u => { try { return decodeURIComponent(bare(u).replace(/\/+$/, '').split('/').pop()).replace(/\.\w{2,4}$/, '').replace(/[-_+]+/g, ' ').replace(/^./, c => c.toUpperCase()); } catch { return ''; } };
-// The same file is often reached through different servers, so compare the last two parts of its address.
+// The same file can come from different servers, so compare the last two parts of its address.
 const tail = u => { const p = bare(u).split('/').slice(-2).join('/'); try { return decodeURIComponent(p); } catch { return p; } };
-// Sites often offer one recording at several bitrates: file_64kb.mp3, file_128kb.mp3, file.mp3.
-const RATE = /[_-](?:(vbr)|(\d{2,3})k(?:b|bps)?)(?=\.\w+$)/i;
-const rate = u => { const m = tail(u).match(RATE); return m ? +m[2] || 200 : 128; };
-function addTrack(t) {
-  const had = tracks.find(x => x.url && t.url && (bare(x.url) === bare(t.url) || (x.direct && t.direct && tail(x.url).replace(RATE, '') === tail(t.url).replace(RATE, ''))));
-  if (had && had.direct && t.direct && rate(t.url) > rate(had.url)) Object.assign(had, { url: t.url, direct: t.direct, size: t.size, referer: t.referer });
-  if (had) { had.size ||= t.size; had.duration ||= t.duration; if (t.title && !had.named) { had.title = t.title; had.named = true; } return; }
-  t.track = true; t.named = !!t.title;
-  t.title ||= t.heard && !/[a-z]{4}/i.test(spoken(t.url)) ? page.title : spoken(t.url) || page.title || 'Audio';
-  t.ext ||= bare(t.direct || '').match(/\.(mp3|m4a|m4b|aac|ogg|oga|opus|wav|flac)$/i)?.[1];
-  tracks.push(t);
-}
-function addEngineTracks(list, r) {
-  if (!list.length) return;
-  const known = new Set(list.flatMap(i => [i.url, ...(i.urls || [])]).filter(Boolean).map(tail)), inUse = playing?.item;
-  // The site's own listing has better names, so it replaces what was overheard from the player.
-  const kept = tracks.filter(t => t === inUse || !(known.has(tail(t.url)) || (t.heard && !r.generic)));
-  const names = new Map(tracks.filter(t => t.named).map(t => [tail(t.url), t.title]));
-  tracks = [];
-  for (const i of list) {
-    const better = r.generic && [i.url, ...(i.urls || [])].map(u => names.get(tail(u || ''))).find(Boolean);
-    tracks.push({ ...i, track: true, title: better || (i.title && i.title !== i.url ? i.title.replace(list.length === 1 ? / \(1\)$/ : /$^/, '') : spoken(i.url)), named: !!(better || i.title), thumb: i.thumb, ready: !!i.audioOnly, referer: page.referer });
-  }
-  tracks.push(...kept);
-  if (list.length > 1) album = r.title || page.title;
-}
-function getTrack(it, folder, n) {
-  const own = !!(it.probe && it.audioOnly) || !!it.direct;
-  call({ do: 'start', view: { title: it.title, thumb: it.thumb, label: (it.ext || 'Audio').toUpperCase() }, request: { op: 'download', url: it.url, title: it.title, probe: it.probe, fmt: it.audioOnly ? it.fmt : null, audio: own ? true : 'best', keep: own && it.kind !== 'hls', folder, n, warp, headers: it.referer ? { Referer: it.referer } : {} } });
-  if (!folder) flash(it, 'd');
-}
-async function listen(it) {
-  if (playing?.item === it) return playing.video.paused ? playing.video.play().catch(() => {}) : playing.video.pause();
-  if (!it.direct && !it.preview) { await probe(it); if (it.error) return; }
-  const best = it.qualities?.find(q => q.a) || it.qualities?.at(-1), src = it.preview || it.direct || best?.a || best?.v;
-  if (!src) { it.error = 'This one cannot be previewed, but you can still download it.'; return draw(it); }
-  const before = playing?.item; playing?.stop();
-  await allow(src, it.referer);
-  const a = new Audio(src), mine = () => playing?.video === a;
-  playing = { item: it, video: a, stop() { playing = null; a.pause(); a.removeAttribute('src'); a.load(); deck.hide(); } };
-  a.addEventListener('loadedmetadata', () => { if (isFinite(a.duration)) it.duration ||= a.duration; });
-  for (const e of ['play', 'pause', 'ended', 'timeupdate', 'durationchange']) a.addEventListener(e, () => mine() && deck.paint(e !== 'timeupdate'));
-  a.addEventListener('error', () => { if (mine()) { playing.stop(); it.error = 'The preview would not play here, but you can still download it.'; draw(it); } });
-  if (before) draw(before);
-  it.error = null; deck.show(it); draw(it);
-  a.play().catch(() => {});
-}
-const deck = (() => {
-  const name = h('div', { className: 'title', style: '-webkit-line-clamp:1' }), now = h('div', { className: 'now' }), btn = h('button', { className: 'disc' });
-  const seek = h('input', { type: 'range', className: 'seek', min: 0, max: 1000, value: 0, 'aria-label': 'Position', oninput: e => { const a = playing?.video; if (a && isFinite(a.duration)) a.currentTime = a.duration * e.target.value / 1000; } });
-  const el = h('div', { className: 'tile deck', hidden: true }, h('div', { className: 'line' }, h('div', { className: 'info' }, name, now), btn), seek);
-  btn.onclick = () => playing && listen(playing.item);
-  const paint = full => {
-    const a = playing?.video; if (!a) return;
-    const total = isFinite(a.duration) ? a.duration : 0, at = total ? a.currentTime / total : 0;
-    now.replaceChildren(clock(a.currentTime), h('small', {}, total ? `of ${clock(total)}` : 'Live'));
-    seek.hidden = !total; seek.value = at * 1000; seek.style.setProperty('--at', at * 100 + '%'); seek.setAttribute('aria-valuetext', clock(a.currentTime));
-    if (full) { btn.replaceChildren(icon(a.paused ? PLAY : PAUSE)); btn.setAttribute('aria-label', a.paused ? 'Play' : 'Pause'); draw(playing.item); }
-  };
-  return { el, paint, show(it) { name.textContent = it.title; el.hidden = false; paint(true); }, hide() { el.hidden = true; } };
-})();
-function trackRow(it) {
-  const on = playing?.item === it, going = on && !playing.video.paused;
-  return h('article', { className: 'card track' + (on ? ' on' : '') },
-    h('button', { className: 'disc', 'aria-label': `${going ? 'Pause' : 'Play'} ${it.title}`, onclick: () => listen(it) }, icon(going ? PAUSE : PLAY)),
-    h('div', { className: 'info' }, h('div', { className: 'title', title: it.title }, it.title),
-      it.error ? h('div', { className: 'err', role: 'alert' }, it.error) : h('div', { className: 'meta' }, it.busy ? 'Opening' : [it.by, it.ext?.toUpperCase(), bytes(it.size), it.by ? null : hostOf(it.url)].filter(Boolean).join(' · '))),
-    it.duration ? h('span', { className: 'len' }, clock(it.duration)) : null,
-    h('button', { className: 'btn small', onclick: () => getTrack(it) }, it.sent ? 'Started' : 'Download'));
-}
-function renderAudio() {
-  const box = $('#audio');
-  count('audio', tracks.length);
-  if (helperMissing) return box.replaceChildren(h('div', { className: 'empty' }, h('strong', {}, 'The helper is not connected'), 'Run this once in Terminal from the Xtrakt folder, then open Xtrakt again.', h('code', {}, './install.sh')));
-  if (!tracks.length && !scanning) return box.replaceChildren(h('div', { className: 'empty' }, h('strong', {}, 'No audio found'), note && /DRM/.test(note) ? 'This site is copy protected, so its audio cannot be downloaded.' : 'If the audio has not started, press play on the page and scan again.', h('div', {}, h('button', { className: 'btn', onclick: scan }, 'Scan again'))));
-  const all = tracks.length > 1 && !scanning ? h('div', { className: 'tile all' }, h('div', { className: 'info', title: album || page.title }, album || page.title || 'All tracks'),
-    h('button', { className: 'btn small', onclick: () => { const folder = album || page.title || 'Audio'; tracks.forEach((t, i) => getTrack(t, folder, i + 1)); chosen = true; show('downloads'); } }, `Download all ${tracks.length}`)) : null;
-  box.replaceChildren(...[deck.el, scanning ? h('div', { className: 'busy', role: 'status' }, 'Scanning this page') : null, all, ...tracks.map(t => t.el = trackRow(t))].filter(Boolean));
-}
 
 // ---------- images ----------
 const shown = () => images.filter(i => !i.dead && (!minSide || !i.w || Math.max(i.w, i.h) >= minSide));
@@ -320,13 +236,13 @@ function percent(j) {
   if (j.state === 'finishing') return 100;
   if (j.of) return 100 * j.count / j.of;
   const p = j.total ? Math.min(1, j.done / j.total) : 0;
-  if (j.request?.audio) return 100 * p;
+  if (j.request?.audio || j.request?.keep) return 100 * p;
   return j.part > 1 ? 95 + 5 * p : 95 * p;     // picture first, then the much smaller sound file
 }
 function status(j) {
   if (j.state === 'running' && j.of) return `${j.count} of ${j.of}`;
   if (j.state === 'running') return [j.total ? `${bytes(j.done) || '0 KB'} of ${bytes(j.total)}` : bytes(j.done), j.speed && bytes(j.speed) + '/s', j.eta && clock(j.eta) + ' left'].filter(Boolean).join(' · ');
-  if (j.state === 'done') return [j.label === 'AUDIO' && j.path ? j.path.split('.').pop().toUpperCase() : j.label, bytes(j.size), j.missed && `${j.missed} could not be saved`].filter(Boolean).join(' · ');
+  if (j.state === 'done') return [j.label, bytes(j.size), j.missed && `${j.missed} could not be saved`].filter(Boolean).join(' · ');
   return { queued: 'Waiting', starting: 'Starting', finishing: 'Joining picture and sound', retrying: 'Trying another way', cancelled: 'Cancelled', failed: j.error }[j.state] || j.state;
 }
 function renderJobs() {
@@ -359,21 +275,21 @@ function renderJobs() {
 
 // ---------- shell ----------
 const count = (id, n) => { $(`#t-${id} b`).textContent = n || ''; };
-const TABS = ['videos', 'audio', 'images', 'downloads'];
+const TABS = ['videos', 'images', 'downloads'];
 function show(id) {
   open = id;
   for (const t of TABS) { $(`#t-${t}`).setAttribute('aria-selected', String(t === id)); $('#' + t).hidden = t !== id; }
-  if (id !== 'videos' && !playing?.item.track) playing?.video.pause();
+  if (id !== 'videos') playing?.video.pause();
   if (id === 'downloads') speed.paint();
   $('main').scrollTop = 0; renderBar();
 }
-for (const t of TABS) $(`#t-${t}`).onclick = () => { chosen = true; show(t); };
+for (const t of TABS) $(`#t-${t}`).onclick = () => show(t);
 
 async function scan() {
   $('#where').textContent = hostOf(tab?.url);
   playing?.stop();
-  scanning = true; note = null; videos = []; tracks = []; album = ''; images = []; picked.clear(); renderVideos(); renderAudio();
-  if (!/^https?:/.test(tab?.url || '')) { scanning = false; note = 'Chrome does not let extensions read this page. Open a website first.'; renderVideos(); renderAudio(); return renderImages(); }
+  scanning = true; note = null; videos = []; images = []; picked.clear(); renderVideos();
+  if (!/^https?:/.test(tab?.url || '')) { scanning = false; note = 'Chrome does not let extensions read this page. Open a website first.'; renderVideos(); return renderImages(); }
   // The page itself goes to yt-dlp straight away, while the page is read locally.
   const engine = call({ do: 'ask', msg: { op: 'probe', url: tab.url } });
   const [frames, found] = await Promise.all([
@@ -390,23 +306,19 @@ async function scan() {
   const put = v => { if (!local.some(x => same(x.url, v.url))) local.push(v); };
   for (const r of res) for (const v of r.videos) if (v.url && !/googlevideo\.com/.test(v.url)) put(v.embed ? { url: v.url, title: v.title || 'Embedded video', referer: r.referer }
     : { url: v.url, direct: /\.mpd(\?|$)/.test(v.url) ? null : v.url, kind: /\.m3u8/.test(v.url) ? 'hls' : /\.mpd(\?|$)/.test(v.url) ? 'dash' : 'file', title: page.title, thumb: v.thumb || page.thumb, duration: v.duration, size2: v.h ? `${v.w} × ${v.h}` : '', referer: r.referer });
-  for (const r of res) for (const a of r.audios || []) addTrack({ url: a.url, direct: a.embed ? null : a.url, kind: a.embed ? null : 'audio', title: a.title, duration: a.duration, referer: r.referer });
-  for (const s of found || []) if (s.kind === 'audio') addTrack({ url: s.url, direct: s.url, kind: 'audio', size: s.size, referer: s.referer || page.referer, heard: true });
-  for (const s of found || []) if (s.kind !== 'audio') { const o = local.find(x => same(x.url, s.url)); if (o) o.size ||= s.size; else put({ url: s.url, direct: s.kind === 'dash' ? null : s.url, kind: s.kind, size: s.size, title: page.title, thumb: page.thumb, referer: s.referer || page.referer }); }
+  for (const s of found || []) { const o = local.find(x => same(x.url, s.url)); if (o) o.size ||= s.size; else put({ url: s.url, direct: s.kind === 'dash' ? null : s.url, kind: s.kind, size: s.size, title: page.title, thumb: page.thumb, referer: s.referer || page.referer }); }
   await dropChildren(local);
-  for (const v of local) v.sound || (v.kind === 'hls' && AUDIO_SITE.test(hostOf(tab.url))) ? addTrack({ ...v, heard: true }) : addVideo(v);
+  for (const v of local) addVideo(v);
   const here = tab.url.split('#')[0];
   for (const r of res) for (const l of r.links) if (!same(l.url, here)) addVideo({ ...l, title: l.title || l.url, linked: true });
-  renderVideos(); renderAudio();
+  renderVideos();
 
   const r = await engine;
   scanning = false;
   if (r.missing) helperMissing = true;
   else if (r.items) {
     const taken = new Set();
-    const all = r.items.filter(i => { if (!i.urls?.length) return true; const k = i.urls.map(bare); if (k.every(u => taken.has(u))) return false; k.forEach(u => taken.add(u)); return true; }).map(i => ({ ...i, ready: !!(i.qualities || i.audioOnly), linked: !i.qualities && !i.audioOnly && !r.generic, referer: page.referer }));
-    const fromEngine = all.filter(i => !isAudio(i));
-    addEngineTracks(all.filter(isAudio), r);
+    const fromEngine = r.items.filter(i => { if (!i.urls?.length) return true; const k = i.urls.map(bare); if (k.every(u => taken.has(u))) return false; k.forEach(u => taken.add(u)); return true; }).map(i => ({ ...i, ready: !!(i.qualities || i.audioOnly), linked: !i.qualities && !i.audioOnly && !r.generic, referer: page.referer }));
     if (fromEngine.length === 1 && fromEngine[0].urls) fromEngine[0].title = fromEngine[0].title.replace(/ \(1\)$/, '');
     const urls = new Set(fromEngine.flatMap(i => [i.url, ...(i.urls || []), ...(i.qualities || []).map(q => q.v)]).filter(Boolean).map(bare));
     const inUse = playing?.item;
@@ -414,10 +326,9 @@ async function scan() {
     videos = videos.filter(v => v === inUse || !((urls.has(bare(v.url)) || (v.kind === 'file' && tails.has(tail(v.url)))) && !v.url.includes('/watch')));
     // Generic extraction repeats what the player already loaded, so only add what is new.
     videos = [...fromEngine.filter(i => !videos.some(v => v !== inUse && i.url && !i.ready && same(v.url, i.url))), ...videos];
-  } else note = videos.length || tracks.length ? null : r.error;
-  renderVideos(); renderAudio();
-  if (!chosen && open === 'videos' && tracks.length && !videos.some(v => !v.linked)) show('audio');
-  call({ do: 'badge', tab: tab.id, count: videos.filter(v => !v.linked).length + tracks.length });
+  } else note = videos.length ? null : r.error;
+  renderVideos();
+  call({ do: 'badge', tab: tab.id, count: videos.filter(v => !v.linked).length });
 }
 // Slow ad frames must not hold up the scan: the main page is enough if they take too long.
 async function readFrames() {
@@ -429,12 +340,11 @@ async function readFrames() {
 // A master playlist lists its own quality playlists; show only the master.
 async function dropChildren(list) {
   const lists = list.filter(v => v.kind === 'hls').slice(0, 8);
+  if (lists.length < 2) return;
   await Promise.all(lists.map(async v => {
     await allow(v.url, v.referer);
     const text = await fetch(v.url, { signal: AbortSignal.timeout(2500) }).then(r => r.text()).catch(() => '');
-    const kinds = [...text.matchAll(/^#EXT-X-STREAM-INF:.*$/gm)].map(m => m[0]);
-    v.sound = kinds.length ? kinds.every(k => !/RESOLUTION=/.test(k) && /CODECS="(mp4a|opus|ac-3|ec-3|flac)[^",]*"/i.test(k)) : /^(?!#)\S+\.(aac|mp3|m4a|opus)(\?\S*)?$/m.test(text);
-    if (!kinds.length) return;
+    if (!text.includes('#EXT-X-STREAM-INF')) return;
     v.master = true;
     const kids = [...text.matchAll(/^(?!#)(\S+)$|URI="([^"]+)"/gm)].map(m => bare(new URL(m[1] || m[2], v.url).href));
     for (const c of lists) if (c !== v && kids.includes(bare(c.url))) c.child = true;

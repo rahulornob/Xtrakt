@@ -2,7 +2,7 @@
 
 Xtrakt does not collect, sell or send your data to its authors. There is no server, account or analytics.
 
-**What it reads:** when you open Xtrakt, it reads the current page to list its videos, audio and images. In the background, it notes the addresses of video and audio that your tabs load. These are held in memory for the browser session.
+**What it reads:** when you open Xtrakt, it reads the current page to list its videos and images. In the background, it notes the addresses of video streams that your tabs load. These are held in memory for the browser session.
 
 **What it connects to:** the site you are on, the servers hosting its media, and, when you install or click Update engine, GitHub and the Python package index (PyPI). Thumbnails for linked YouTube videos load from YouTube.
 
@@ -13,7 +13,7 @@ Xtrakt does not collect, sell or send your data to its authors. There is no serv
 | Permission | Reason |
 | --- | --- |
 | Access to all sites, `scripting`, `activeTab` | Find media on whichever page you open Xtrakt on |
-| `webRequest` | Notice video and audio as they load |
+| `webRequest` | Notice video streams as they load |
 | `declarativeNetRequestWithHostAccess` | Make previews work on sites that check where a request comes from |
 | `cookies` | Retry with your sign-in when a site refuses |
 | `nativeMessaging` | Talk to the helper that saves files |

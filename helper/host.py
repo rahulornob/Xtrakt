@@ -172,7 +172,7 @@ def pack_video(ydl, info, cookies, inline=False):
     if len(info.get('formats') or []) <= 8:      # lets the popup spot files the page already showed
         item['urls'] = [f['url'] for f in info.get('formats') or [] if f.get('url')][:30]
     if audio_only:
-        item.update(fmt=str(best_a['format_id']), ext=best_a.get('ext'), size=size_of(best_a, info.get('duration') or 0))
+        item.update(fmt=str(best_a['format_id']), size=size_of(best_a, info.get('duration') or 0))
         heard = best_a if playable(best_a) else next((f for f in info['formats'] if f.get('url') and playable(f)), None)
         if heard:
             item['preview'] = heard['url']
@@ -208,7 +208,7 @@ def op_probe(m):
                 elif e.get('url'):
                     th = e.get('thumbnails') or []
                     items.append({'url': e['url'], 'title': e.get('title') or e['url'], 'thumb': e.get('thumbnail') or (th[-1].get('url') if th else None),
-                                  'duration': e.get('duration'), 'by': e.get('uploader') or e.get('channel'), 'site': e.get('ie_key') or ''})
+                                  'duration': e.get('duration'), 'by': e.get('uploader') or e.get('channel')})
         else:
             it = pack_video(ydl, info, cookies)
             if it:
@@ -255,19 +255,17 @@ def num(s):
     except (TypeError, ValueError):
         return 0
 
-def video_cmd(m, work, out, stem, probe):
+def video_cmd(m, work, stem, probe):
     warp = m.get('warp', True)
     res = int(m.get('res') or 0)
     cmd = [PY, '-m', 'yt_dlp', '--ignore-config', '--no-playlist', '--newline', '--progress', '--no-quiet', '--no-mtime', '--socket-timeout', '20',
-           '--retries', '5', '--cache-dir', str(BASE / 'cache'), '-P', f'home:{out}', '-P', f'temp:{work}',
+           '--retries', '5', '--cache-dir', str(BASE / 'cache'), '-P', f'home:{OUT}', '-P', f'temp:{work}',
            '-o', stem.replace('%', '%%') + '.%(ext)s',
            '--progress-template', 'download:@P|%(progress.downloaded_bytes)s|%(progress.total_bytes,progress.total_bytes_estimate)s|%(progress.speed)s|%(progress.eta)s',
            '--print', 'after_move:@F|%(filepath)s']
     named = m.get('fmt') if re.fullmatch(r'[\w.+\- ]{1,120}', m.get('fmt') or '') else None
     if m.get('keep'):         # already a sound file: save it exactly as the site has it
         cmd += ['-f', (named + '/' if named and probe else '') + 'ba/b']
-    elif m.get('audio') == 'best':      # a track's page: take the sound without converting it
-        cmd += ['-f', 'ba[acodec^=mp4a]/ba[ext=mp3]/ba/b', '-x', '--audio-format', 'best']
     elif m.get('audio'):
         cmd += ['-f', 'ba[acodec^=mp4a]/ba/b', '-x', '--audio-format', 'm4a']
     else:
@@ -289,10 +287,8 @@ def video_cmd(m, work, out, stem, probe):
 def run_video(m, jid, probe, cookies):
     work = tempfile.mkdtemp(dir=TMP, prefix='job-')
     try:
-        out = OUT / safe_name(m['folder'], 80) if m.get('folder') else OUT      # albums get their own folder
-        out.mkdir(parents=True, exist_ok=True)
-        stem = unique_stem(out, safe_name((f"{int(m['n']):02d} " if m.get('n') else '') + (m.get('title') or '')))
-        cmd = video_cmd(m, work, out, stem, probe)
+        stem = unique_stem(OUT, safe_name(m.get('title')))
+        cmd = video_cmd(m, work, stem, probe)
         if cookies:
             cmd += ['--cookies', cookies]
         if probe:

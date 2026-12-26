@@ -26,8 +26,8 @@ h1 { display:flex; align-items:center; gap:10px; font:22px/1 Pixel,monospace }
 .dial i:nth-child(5) { transform:rotate(20deg) } .dial i:nth-child(6) { transform:rotate(40deg) } .dial i:nth-child(7) { transform:rotate(60deg) }
 .dial:has(:checked) i { background:var(--hot) }
 
-nav { display:grid; grid-template-columns:1fr 1fr 1fr 1.2fr; gap:2px }
-nav button { display:flex; justify-content:space-between; align-items:center; height:40px; padding:0 10px; border-radius:3px; background:var(--well); color:var(--mute); font-size:12px; font-weight:600 }
+nav { display:grid; grid-template-columns:repeat(3,1fr); gap:2px }
+nav button { display:flex; justify-content:space-between; align-items:center; height:40px; padding:0 12px; border-radius:3px; background:var(--well); color:var(--mute); font-size:12px; font-weight:600 }
 nav button:hover { color:var(--ink) }
 nav button[aria-selected=true] { background:var(--tile); color:var(--ink) }
 nav b { font:11px/1 Pixel,monospace }
@@ -77,22 +77,6 @@ h2 { font-size:11px; font-weight:600; color:var(--mute); padding:10px 12px }
 .card .busy { padding:12px 0 0 }
 .busy::before { content:""; width:8px; height:8px; border-radius:50%; background:var(--hot); animation:blink .8s steps(2,jump-none) infinite; flex:none }
 @keyframes blink { to { opacity:.15 } }
-
-.track { display:flex; align-items:center; gap:12px; padding:10px 12px }
-.track .title { -webkit-line-clamp:1 }
-.track .err { margin-top:2px }
-.disc { flex:none; width:36px; height:36px; padding:0; border-radius:50%; background:#333; border:3px solid #0C0C0C; display:grid; place-items:center }
-.disc:hover { background:var(--key2) }
-.track.on .disc,.deck .disc { background:var(--hot); color:#111 }
-.len { font:11px/1 Pixel,monospace; color:var(--mute) }
-.deck { position:sticky; top:0; z-index:2; padding:12px; border-bottom:2px solid var(--back) }
-.deck .line { display:flex; align-items:center; justify-content:space-between; gap:12px }
-.deck .now { font:33px/1 Pixel,monospace; margin-top:8px }
-.deck .now small { font-size:11px; color:var(--mute); margin-left:8px }
-.seek { appearance:none; display:block; width:100%; height:16px; margin:8px 0 0; background:linear-gradient(var(--ink),var(--ink)) 0 50%/var(--at,0%) 2px no-repeat,linear-gradient(#555,#555) 0 50%/100% 2px no-repeat; cursor:pointer }
-.seek::-webkit-slider-thumb { appearance:none; width:10px; height:10px; border-radius:50%; background:var(--hot) }
-.all { display:flex; align-items:center; gap:12px; padding:10px 12px }
-.all .info { font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
 
 .tools { display:flex; align-items:center; gap:14px; padding:10px 12px; position:sticky; top:0; z-index:1 }
 .tools select { height:28px; border:0; border-radius:4px; background:var(--key); padding:0 6px; font-size:12px }

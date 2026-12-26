@@ -19,15 +19,12 @@ function save() {
 }
 
 // ---------- stream detection ----------
-const SKIP = /googlevideo\.com|[?&]bytestart=|\.(ts|m4s|vtt|key)(\?|$)/i;
-function kindOf(url, type, from, status) {
+const SKIP = /googlevideo\.com|[?&]bytestart=|\.(ts|m4s|m4a|aac|vtt|key)(\?|$)/i;
+function kindOf(url, type) {
   const path = url.split(/[?#]/)[0].toLowerCase();
   if (/mpegurl/.test(type) || path.endsWith('.m3u8')) return 'hls';
   if (/dash\+xml/.test(type) || path.endsWith('.mpd')) return 'dash';
   if (/mp2t/.test(type)) return null;
-  if (/^audio\//.test(type) || (/\.(mp3|m4a|m4b|aac|ogg|oga|opus|wav|flac)$/.test(path) && !/^(text|image|video|application\/json)/.test(type))) {
-    return from !== 'media' && status === 206 && !/\.(mp3|ogg|opus|wav|flac)$/.test(path) ? null : 'audio';    // partial script requests are stream pieces
-  }
   if (/^video\//.test(type) || (/\.(mp4|webm|mov|m4v|mkv)$/.test(path) && !/^(text|image|application\/json)/.test(type))) return 'file';
   return null;
 }
@@ -37,15 +34,15 @@ chrome.webRequest.onHeadersReceived.addListener(d => {
   if (d.statusCode >= 300 || SKIP.test(d.url)) return;
   const h = {};
   for (const x of d.responseHeaders || []) h[x.name.toLowerCase()] = x.value || '';
-  const kind = kindOf(d.url, (h['content-type'] || '').toLowerCase(), d.type, d.statusCode);
+  const kind = kindOf(d.url, (h['content-type'] || '').toLowerCase());
   if (!kind) return;
   const size = +(h['content-range']?.split('/')[1]) || (d.statusCode === 200 ? +h['content-length'] : 0) || 0;
-  if ((kind === 'file' || kind === 'audio') && size && size < 60000) return;     // too small: interface sounds and stream pieces
+  if (kind === 'file' && size && size < 60000) return;     // too small: a piece of a stream
   const list = tabs[d.tabId] ||= [];
   const key = d.url.split('#')[0];
   if (list.some(x => x.url === key)) return;
   const from = d.initiator && d.initiator !== 'null' ? d.initiator : null;
-  list.push({ url: key, kind, type: d.type, size: kind === 'file' || kind === 'audio' ? size : 0, referer: from ? from + '/' : null, time: Date.now() });
+  list.push({ url: key, kind, type: d.type, size: kind === 'file' ? size : 0, referer: from ? from + '/' : null, time: Date.now() });
   if (list.length > 40) list.shift();
   badge(d.tabId, streams(d.tabId).length);
   save();
@@ -59,9 +56,9 @@ chrome.tabs.onRemoved.addListener(id => { delete tabs[id]; save(); });
 
 function streams(id) {
   const list = tabs[id] || [];
-  const manifest = list.some(x => x.kind === 'hls' || x.kind === 'dash');
+  const manifest = list.some(x => x.kind !== 'file');
   // Next to a manifest, files fetched by script are pieces of that stream.
-  return list.filter(x => !(manifest && (x.kind === 'file' || x.kind === 'audio') && x.type === 'xmlhttprequest'));
+  return list.filter(x => !(manifest && x.kind === 'file' && x.type === 'xmlhttprequest'));
 }
 function badge(id, n) {
   chrome.action.setBadgeBackgroundColor({ color: '#FF5A1F' }).catch(() => {});
