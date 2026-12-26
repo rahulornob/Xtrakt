@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Xtrakt</title><link rel="stylesheet" href="popup.css"></head>
+<body>
+<header>
+  <div class="tile brand"><h1><svg width="20" height="20" viewBox="5 5 22 22" aria-hidden="true"><path d="M5 5h7l4 4.8L20 5h7L16 16z" fill="#FF5A1F"/><path d="M5 27h7l4-4.8 4 4.8h7L16 16z" fill="#F2F2F2"/></svg>Xtrakt</h1><p id="where"></p></div>
+  <label class="tile warp" title="Uses many connections at once. Turn off on slow internet.">
+    <span class="cap">Warp speed</span><output id="warpread"></output>
+    <span class="dial"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><input type="checkbox" id="warp" role="switch" aria-label="Warp speed"></span>
+  </label>
+</header>
+<nav role="tablist">
+  <button role="tab" id="t-videos" aria-controls="videos" aria-selected="true">Videos <b></b></button>
+  <button role="tab" id="t-audio" aria-controls="audio" aria-selected="false">Audio <b></b></button>
+  <button role="tab" id="t-images" aria-controls="images" aria-selected="false">Images <b></b></button>
+  <button role="tab" id="t-downloads" aria-controls="downloads" aria-selected="false">Downloads <b></b></button>
+</nav>
+<main>
+  <section id="videos" role="tabpanel" aria-labelledby="t-videos"></section>
+  <section id="audio" role="tabpanel" aria-labelledby="t-audio" hidden></section>
+  <section id="images" role="tabpanel" aria-labelledby="t-images" hidden></section>
+  <section id="downloads" role="tabpanel" aria-labelledby="t-downloads" hidden></section>
+</main>
+<footer id="bar" hidden></footer>
+<script src="popup.js" type="module"></script>
+</body>
+</html>

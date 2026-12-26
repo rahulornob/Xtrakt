@@ -1,0 +1,36 @@
+{
+  "manifest_version": 3,
+  "name": "Xtrakt",
+  "version": "1.0.0",
+  "description": "Finds and downloads the videos, audio and images on a page.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA1NQbEq04w3wWc0rgWVwHmzuJX2NmUIcSx3II8/1hTz5UIOFjcPA9tDphbvXTU/zmUVhbBoYM5ZoWLQDndy7Sy8gIXrZKb6fj/6Zf4scuXCnbmn5Vb679hLQpRIfDiHx1wKlDRregdKySrsC2KlHUXT0oXlomljRfPSP8vfHHjzN12MEP4LFKGpeiIv7TQlv6Ii9KnxP/HRprHnCdQRZa+rlhj3ju5U6iQXMhTu5tpIoMFidZJwxzeiC7iQ0NuidDFVKU2w1ZKlBP/3iUjgFgkQAnr2VBi+2NVLCC98kkkuD8+8tGBEOShQ9xQUTjobYUih/+7rwvh9LfQ10ksXhumQIDAQAB",
+  "minimum_chrome_version": "120",
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "storage",
+    "webRequest",
+    "nativeMessaging",
+    "cookies",
+    "declarativeNetRequestWithHostAccess"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Xtrakt",
+    "default_icon": {
+      "16": "icons/16.png",
+      "32": "icons/32.png"
+    }
+  },
+  "icons": {
+    "16": "icons/16.png",
+    "48": "icons/48.png",
+    "128": "icons/128.png"
+  }
+}
